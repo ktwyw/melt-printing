@@ -54,3 +54,15 @@ def test_gallery_images_exist_and_are_valid_png():
         header = p.read_bytes()[:8]
         assert header == b"\x89PNG\r\n\x1a\n", f"{p.name} is not a valid PNG"
         assert p.stat().st_size > 10_000, f"{p.name} looks unexpectedly tiny ({p.stat().st_size} bytes)"
+
+
+@pytest.mark.skipif(not ALL_NOTEBOOKS, reason="docs/images not included in sdist")
+def test_readme_animations_exist_and_are_valid_gif():
+    img_dir = ROOT / "docs" / "images"
+    expected = ("hotend_melting.gif", "nozzle_squeeze.gif", "road_welding.gif")
+    for name in expected:
+        p = img_dir / name
+        assert p.is_file(), f"missing animation {name}"
+        header = p.read_bytes()[:6]
+        assert header in (b"GIF87a", b"GIF89a"), f"{name} is not a valid GIF"
+        assert p.stat().st_size > 100_000, f"{name} looks unexpectedly tiny ({p.stat().st_size} bytes)"

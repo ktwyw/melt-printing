@@ -11,9 +11,9 @@
 [![code: MIT](https://img.shields.io/badge/code-MIT-green)](LICENSE)
 [![text: CC BY 4.0](https://img.shields.io/badge/text-CC%20BY%204.0-lightgrey)](DATA_LICENSE.md)
 
-<img src="docs/images/ch01_force.png" width="720" alt="Force on the filament against flow rate and block temperature">
+<img src="docs/images/hotend_melting.gif" width="820" alt="Filament melting inside a 210 °C heated block and the resulting push force wall above the melting limit">
 
-*Chapter 1: the force with which the drive gear must push a PLA filament, against volume flow for four nozzle sizes (left) and against block temperature (right).*
+*Part I in motion (Chapters 1–4): pushing a 1.75 mm PLA filament faster through a 210 °C hot end drives the unmelted cold core (dashed 170 °C contour) down to the nozzle bottom above the melting limit (7.93 mm³/s), squeezing a thin melt film and sending the push force straight into the 40 N gear-slip wall (`scripts/make_animations.py`).*
 
 </div>
 
@@ -65,6 +65,20 @@ Printing is usually explained with rules of thumb: a maximum volumetric flow for
 | Ch. 10: pressure in a nozzle | Chapter 1 with a Cross-WLF flow curve fitted to rotational data | 108 pressures measured in a printer nozzle (Coogan and Kazmer 2019) | medians 0.91–1.20 for the standard tip; two tip lengths: PC inelastic, HIPS entrance pressure 3.32–4.15 times the lubrication cone |
 | Ch. 10: the fastest feed | force chain of Chapters 1–4 | failure feed velocities of ABS and PLA (Mackay et al. 2017), digitized | force at failure 0.20–0.39 of the measured slip force: the shape of the curve, not its level |
 | Ch. 10: the weld | conduction of Chapter 7, healing of Chapter 8 | weld temperatures, weld times and tear energies of ABS (Seppala et al. 2017), digitized | weld time 2.20–4.08 times too long for a thin wall; tear energy saturates at about 70 % of the bulk |
+
+## Physics in motion
+
+<p align="center">
+<img src="docs/images/nozzle_squeeze.gif" width="820" alt="2D Hele-Shaw pressure field under a moving nozzle face and back-pressure drop above Lambda = 1">
+</p>
+
+*Part II (Chapter 5): 2D Hele-Shaw lubrication under a moving nozzle face (gap 0.10 mm, 5 mm³/s). Above Λ = πvhR<sub>t</sub>/Q = 1, a dry crescent opens ahead of the orifice and the back pressure breaks away from the stationary radial bound (`scripts/make_animations.py`).*
+
+<p align="center">
+<img src="docs/images/road_welding.gif" width="820" alt="2D finite-volume cooling of a single PLA road on a 60 °C layer coupled to interface temperature and interlayer weld healing">
+</p>
+
+*Part III (Chapters 7–8): 2D Crank–Nicolson cooling of a 210 °C PLA road laid on a 60 °C layer in still air (h<sub>c</sub> = 20 W/m²K). Lateral heat loss quenches the interface faster than a 1D layer, freezing reptation mid-weld at D<sub>h</sub> = 0.37 (`scripts/make_animations.py`).*
 
 ## Gallery
 
@@ -157,7 +171,7 @@ Solutions: [Chapter 1](solutions/part1_hotend/01_solutions.ipynb) · [Chapter 2]
 | `meltprint.welding` | welding of layers: WLF shift, reptation time, isothermal and non-isothermal degree of healing |
 | `meltprint.warping` | warping: misfit strain, Timoshenko's bilayer curvature, curvature built layer by layer, end rise and holding moment |
 | `meltprint.reference` | adaptive quadrature of the Rabinowitsch integral; finite-volume tube solver; exact creeping flow of a Newtonian liquid in a cone; finite-volume heating of a rod (SciPy); finite-difference buckling of a column (NumPy); lubrication under a moving nozzle with a dry layer ahead; two-dimensional conduction in a road and the layer below; Monte Carlo of minor chains; plane-stress finite elements for a layered strip |
-| `meltprint.plotting` | figure style: boxed axes, inward ticks, panel labels (Matplotlib) |
+| `meltprint.plotting` | figure style: boxed axes, inward ticks, panel labels, and a 14-stop diverging colormap adapted from Josey et al., *Nature* 636, 635–639 (2024) |
 
 ## Repository layout
 
@@ -170,7 +184,7 @@ solutions/                   executed solutions, by part
 tests/                       pytest tests
 data/                        published measurements used in Chapter 10, transcribed and digitized, with their sources
 docs/                        introduction, notation, references, images
-scripts/                     README gallery
+scripts/                     README gallery and physics animations
 .github/workflows/           tests and book deployment
 myst.yml                     Jupyter Book 2 configuration
 ```
