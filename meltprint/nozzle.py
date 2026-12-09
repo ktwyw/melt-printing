@@ -86,15 +86,36 @@ def wall_stress(Q, R, fluid, T=None, n_points: int = 201, n_iter: int = 60):
 
     Bisection on log(tau_w), vectorised over Q and R; Phi increases with tau_w, so the root is
     unique. Written out so that it can be read. Zero flow gives zero stress."""
-    target = np.asarray(Q, dtype=float) / (np.pi * np.asarray(R, dtype=float) ** 3)
+    Q_arr = np.asarray(Q, dtype=float)
+    R_arr = np.asarray(R, dtype=float)
+    if np.any(Q_arr < 0.0):
+        raise ValueError("flow rate Q must be non-negative")
+    if np.any(R_arr <= 0.0):
+        raise ValueError("radius R must be positive")
+    target = Q_arr / (np.pi * R_arr ** 3)
+    pos = target > 0.0
+    if not np.any(pos):
+        return np.zeros_like(target, dtype=float)
     lo = np.full(target.shape, np.log(1e-2))
     hi = np.full(target.shape, np.log(1e9))
-    for _ in range(n_iter):
+    for _ in range(30):
+        too_hi = pos & (rate_function(np.exp(lo), fluid, T, n_points) > target) & (lo > -100.0)
+        if not np.any(too_hi):
+            break
+        lo = np.where(too_hi, lo - 10.0, lo)
+    for _ in range(30):
+        too_lo = pos & (rate_function(np.exp(hi), fluid, T, n_points) < target) & (hi < 100.0)
+        if not np.any(too_lo):
+            break
+        hi = np.where(too_lo, hi + 10.0, hi)
+    span = float(np.max(hi - lo))
+    iters = max(n_iter, int(np.ceil(np.log2(max(span, 1.0)) + 54)))
+    for _ in range(iters):
         mid = 0.5 * (lo + hi)
         below = rate_function(np.exp(mid), fluid, T, n_points) < target
         lo = np.where(below, mid, lo)
         hi = np.where(below, hi, mid)
-    return np.where(target > 0, np.exp(0.5 * (lo + hi)), 0.0)
+    return np.where(pos, np.exp(0.5 * (lo + hi)), 0.0)
 
 
 def capillary_drop(Q, R, L, fluid, T=None, n_points: int = 201):
@@ -104,10 +125,11 @@ def capillary_drop(Q, R, L, fluid, T=None, n_points: int = 201):
 
 def cone_drop(Q, Re, R0, beta, fluid, T=None, n_points: int = 201, n_cone: int = 101):
     """Pressure drop [Pa] over a cone (lubrication), any melt model: Simpson's rule in ln r."""
+    Q_arr = np.asarray(Q, dtype=float)
     u = np.linspace(np.log(Re), np.log(R0), n_cone)
     w = simpson_weights(n_cone) * (u[-1] - u[0])
-    tau = wall_stress(np.full(n_cone, float(Q)), np.exp(u), fluid, T, n_points)
-    return 2.0 / np.tan(beta) * np.sum(w * tau)
+    tau = wall_stress(Q_arr[..., None], np.exp(u), fluid, T, n_points)
+    return 2.0 / np.tan(beta) * np.sum(w * tau, axis=-1)
 
 
 def velocity(xi, Q, R, fluid, T=None, n_points: int = 401):
@@ -132,6 +154,8 @@ class Nozzle:
     def __post_init__(self):
         if not 0.0 < self.D / 2 < self.R0:
             raise ValueError("the capillary must be narrower than the bore")
+        if not self.L > 0.0:
+            raise ValueError("the capillary length must be positive")
         if not 0.0 < self.beta_deg < 90.0:
             raise ValueError("the cone half-angle must lie between 0 and 90 degrees")
 

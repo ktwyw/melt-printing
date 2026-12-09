@@ -47,17 +47,43 @@ def slit_gradient(q, b, fluid, T=None, n_points: int = 201, n_table: int = 241, 
 
     Solves Psi(tau_w) = q/(2 b^2) for the wall stress: a first guess from a table of Psi on a
     logarithmic grid of tau_w (interpolated in log-log), then Newton steps on log tau_w with the
-    exact quadrature, the slope d ln Psi/d ln tau_w taken by a finite difference. Psi increases with tau_w, so the root is unique."""
-    target = np.asarray(q, dtype=float) / (2.0 * np.asarray(b, dtype=float) ** 2)
-    lt = np.linspace(np.log(1e-3), np.log(1e10), n_table)
+    exact quadrature, the slope d ln Psi/d ln tau_w taken by a finite difference. Psi increases with
+    tau_w, so the root is unique. Zero flux gives zero gradient."""
+    q_arr = np.asarray(q, dtype=float)
+    b_arr = np.asarray(b, dtype=float)
+    if np.any(q_arr < 0.0):
+        raise ValueError("slit flux q must be non-negative")
+    if np.any(b_arr <= 0.0):
+        raise ValueError("slit half-gap b must be positive")
+    q_b, b_b = np.broadcast_arrays(q_arr, b_arr)
+    target = q_b / (2.0 * b_b ** 2)
+    out = np.zeros_like(target, dtype=float)
+    pos = target > 0.0
+    if not np.any(pos):
+        return out
+    t_pos = target[pos]
+    lt_lo, lt_hi = np.log(1e-3), np.log(1e10)
+    t_min, t_max = float(np.min(t_pos)), float(np.max(t_pos))
+    for _ in range(20):
+        if float(slit_rate_function(np.exp(lt_lo), fluid, T, n_points)) <= t_min or lt_lo <= -100.0:
+            break
+        lt_lo -= 10.0
+    for _ in range(20):
+        if float(slit_rate_function(np.exp(lt_hi), fluid, T, n_points)) >= t_max or lt_hi >= 100.0:
+            break
+        lt_hi += 10.0
+    lt = np.linspace(lt_lo, lt_hi, n_table)
     lpsi = np.log(np.maximum(slit_rate_function(np.exp(lt), fluid, T, n_points), 1e-300))
-    x = np.interp(np.log(target), lpsi, lt)
+    x = np.interp(np.log(t_pos), lpsi, lt)
+    log_t = np.log(t_pos)
     h = 1e-6
     for _ in range(n_newton):
-        f0 = np.log(slit_rate_function(np.exp(x), fluid, T, n_points))
-        f1 = np.log(slit_rate_function(np.exp(x + h), fluid, T, n_points))
-        x = x - (f0 - np.log(target)) * h / (f1 - f0)
-    return np.exp(x) / b
+        f0 = np.log(np.maximum(slit_rate_function(np.exp(x), fluid, T, n_points), 1e-300))
+        f1 = np.log(np.maximum(slit_rate_function(np.exp(x + h), fluid, T, n_points), 1e-300))
+        slope = np.where(f1 > f0, (f1 - f0) / h, 1.0)
+        x = x - (f0 - log_t) / slope
+    out[pos] = np.exp(x) / b_b[pos]
+    return out
 
 
 def slit_gradient_power_law(q, b, fluid: PowerLaw, T=None):
@@ -84,19 +110,25 @@ def core_state(Q, T_w, T0=25.0, T_star=170.0, L=15e-3, alpha=5.824e-8, rod: Rod 
     if th[0] >= th_star:
         return 0.0, T_star
     if th[-1] < th_star:
-        return 1.0, float(T0 + (T_w - T0) * 2.0 * np.trapezoid(th * xi, xi))
+        y = th * xi
+        return 1.0, float(T0 + (T_w - T0) * 2.0 * np.sum(0.5 * (y[1:] + y[:-1]) * np.diff(xi)))
     j = int(np.argmax(th >= th_star))                    # first point above the criterion
     xs = xi[j - 1] + (th_star - th[j - 1]) * (xi[j] - xi[j - 1]) / (th[j] - th[j - 1])
     inside = xi < xs
     x_in = np.append(xi[inside], xs)
     t_in = np.append(th[inside], th_star)
-    mean = 2.0 * np.trapezoid(t_in * x_in, x_in) / xs ** 2
+    y_in = t_in * x_in
+    mean = 2.0 * np.sum(0.5 * (y_in[1:] + y_in[:-1]) * np.diff(x_in)) / xs ** 2
     return float(xs), float(T0 + (T_w - T0) * mean)
 
 
 # ---------------------------------------------------------------- the melt film and the force
 def film_thickness(U, T_w, T_core, T_star=170.0, rho=1240.0, cp=1800.0, k=0.13):
     """Steady thickness [m] of the melt film under the core: k (T_w - T*)/delta = rho U cp (T* - T_core)."""
+    if np.any(np.asarray(U) <= 0.0) or rho <= 0.0 or cp <= 0.0 or k <= 0.0:
+        raise ValueError("U, rho, cp and k must be positive")
+    if np.any(np.asarray(T_core) >= T_star) or np.any(np.asarray(T_w) <= T_star):
+        raise ValueError("contact melting requires T_core < T_star < T_w")
     return k * (T_w - T_star) / (rho * U * cp * (T_star - T_core))
 
 
@@ -108,7 +140,8 @@ def film_pressure(Rs, U, delta, Rf, Re, fluid, T_film, n_r: int = 401):
     by the cumulative trapezoidal rule in ln r (second order)."""
     u = np.linspace(np.log(Re), np.log(Rs), n_r)
     r = np.exp(u)
-    q = U * (Rf ** 2 - r ** 2) / (2.0 * r)
+    r[0], r[-1] = Re, Rs
+    q = U * np.maximum(Rf ** 2 - r ** 2, 0.0) / (2.0 * r)
     g = slit_gradient(q, 0.5 * delta, fluid, T_film) * r            # dp/d(ln r)
     P = np.concatenate([[0.0], np.cumsum(0.5 * (g[1:] + g[:-1]) * np.diff(u))])
     return r, P

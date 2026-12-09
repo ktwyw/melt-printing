@@ -1,16 +1,115 @@
-"""Figure style shared by all notebooks: boxed axes, inward ticks, constrained layout."""
+"""Figure style shared by all notebooks: boxed axes, inward ticks, constrained layout,
+and a 14-stop diverging palette adapted from Josey et al., Nature 636, 635-639 (2024).
+"""
 from __future__ import annotations
 
+from cycler import cycler
 import matplotlib as mpl
+from matplotlib.colors import LinearSegmentedColormap
 import matplotlib.pyplot as plt
+import numpy as np
+
+# 14-stop diverging RGB palette adapted from Josey, S. A. et al., Nature 636, 635-639 (2024),
+# https://doi.org/10.1038/s41586-024-08368-y (cool plum -> indigo -> blue -> neutral -> peach -> crimson).
+JOSEY_RGB = (
+    (128, 46, 128),   # 0  plum
+    (89, 51, 115),    # 1  deep violet
+    (77, 51, 153),    # 2  indigo
+    (77, 102, 179),   # 3  cobalt blue
+    (77, 153, 191),   # 4  cerulean
+    (153, 204, 230),  # 5  sky blue
+    (224, 236, 243),  # 6  pale ice
+    (251, 229, 216),  # 7  pale peach
+    (251, 204, 180),  # 8  soft apricot
+    (245, 170, 137),  # 9  salmon peach
+    (228, 128, 102),  # 10 warm coral
+    (208, 85, 72),    # 11 vermilion
+    (184, 37, 49),    # 12 crimson
+    (153, 26, 38),    # 13 deep carmine
+)
+
+JOSEY_COLORS = tuple(f"#{r:02x}{g:02x}{b:02x}" for r, g, b in JOSEY_RGB)
+
+JOSEY_CMAP = LinearSegmentedColormap.from_list(
+    "josey2024",
+    [(r / 255.0, g / 255.0, b / 255.0) for r, g, b in JOSEY_RGB],
+    N=256,
+)
+if "josey2024" not in mpl.colormaps:
+    mpl.colormaps.register(JOSEY_CMAP, name="josey2024")
+
+COLORS = {
+    "plum":      JOSEY_COLORS[0],   # #802e80
+    "violet":    JOSEY_COLORS[1],   # #593373
+    "indigo":    JOSEY_COLORS[2],   # #4d3399
+    "cobalt":    JOSEY_COLORS[3],   # #4d66b3
+    "cerulean":  JOSEY_COLORS[4],   # #4d99bf
+    "sky":       JOSEY_COLORS[5],   # #99cce6
+    "ice":       JOSEY_COLORS[6],   # #e0ecf3  (shaded bands / light fills)
+    "peach":     JOSEY_COLORS[7],   # #fbe5d8  (shaded bands / light fills)
+    "apricot":   JOSEY_COLORS[8],   # #fbccb4
+    "salmon":    JOSEY_COLORS[9],   # #f5aa89
+    "coral":     JOSEY_COLORS[10],  # #e48066
+    "vermilion": JOSEY_COLORS[11],  # #d05548
+    "crimson":   JOSEY_COLORS[12],  # #b82531
+    "carmine":   JOSEY_COLORS[13],  # #991a26
+}
+
+# Default categorical cycle: high-contrast stops alternating cool and warm
+LINE_CYCLE = (
+    COLORS["cobalt"],
+    COLORS["crimson"],
+    COLORS["cerulean"],
+    COLORS["coral"],
+    COLORS["plum"],
+    COLORS["carmine"],
+    COLORS["indigo"],
+    COLORS["vermilion"],
+)
+
+# High-contrast ordered progressions (cool -> warm) for parametric curves on white backgrounds
+_ORDERED = {
+    1: (COLORS["cobalt"],),
+    2: (COLORS["cobalt"], COLORS["crimson"]),
+    3: (COLORS["indigo"], COLORS["cerulean"], COLORS["crimson"]),
+    4: (COLORS["indigo"], COLORS["cerulean"], COLORS["coral"], COLORS["carmine"]),
+    5: (COLORS["plum"], COLORS["cobalt"], COLORS["cerulean"], COLORS["coral"], COLORS["carmine"]),
+    6: (COLORS["plum"], COLORS["indigo"], COLORS["cerulean"], COLORS["salmon"], COLORS["vermilion"], COLORS["carmine"]),
+}
+
+__all__ = [
+    "JOSEY_RGB",
+    "JOSEY_COLORS",
+    "JOSEY_CMAP",
+    "COLORS",
+    "LINE_CYCLE",
+    "palette",
+    "use_style",
+    "panel_label",
+    "figure",
+]
+
+
+def palette(n: int) -> list[str]:
+    """Return n high-contrast hex colors ordered cool-to-warm along the Josey 2024 colormap."""
+    if n < 1:
+        raise ValueError("n must be at least 1")
+    if n in _ORDERED:
+        return list(_ORDERED[n])
+    n_cool = n // 2
+    n_warm = n - n_cool
+    ts = np.concatenate([np.linspace(0.0, 0.35, n_cool), np.linspace(0.74, 1.0, n_warm)])
+    return [mpl.colors.to_hex(JOSEY_CMAP(float(t))) for t in ts]
 
 
 def use_style():
-    """Set the book's figure style: boxed axes, inward ticks, constrained layout."""
+    """Set the book's figure style: boxed axes, inward ticks, constrained layout, Josey 2024 palette."""
     mpl.rcParams.update({
         "figure.dpi": 110,
         "savefig.dpi": 200,
         "figure.constrained_layout.use": True,
+        "axes.prop_cycle": cycler(color=LINE_CYCLE),
+        "image.cmap": "josey2024",
         "font.size": 9.5,
         "axes.labelsize": 10,
         "axes.titlesize": 10,

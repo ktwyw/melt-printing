@@ -32,14 +32,36 @@ def layer_profile(y, t, h, T0, Ts, alpha):
 
     Reflecting the half-space y < h about the insulated top gives an infinite medium with a slab
     0 < y < 2h at T0, whose solution is the sum of two error functions."""
-    s = 2.0 * np.sqrt(alpha * np.asarray(t, float))
-    y = np.asarray(y, float)
-    return Ts + 0.5 * (T0 - Ts) * (_erf((2 * h - y) / s) + _erf(y / s))
+    if h <= 0.0 or alpha <= 0.0:
+        raise ValueError("h and alpha must be positive")
+    t_arr = np.asarray(t, float)
+    if np.any(t_arr < 0.0):
+        raise ValueError("time t must be non-negative")
+    y_arr = np.asarray(y, float)
+    y_b, t_b = np.broadcast_arrays(y_arr, t_arr)
+    out = np.empty(y_b.shape, dtype=float)
+    pos = t_b > 0.0
+    if np.any(pos):
+        s = 2.0 * np.sqrt(alpha * t_b[pos])
+        out[pos] = Ts + 0.5 * (T0 - Ts) * (_erf((2.0 * h - y_b[pos]) / s) + _erf(y_b[pos] / s))
+    if np.any(~pos):
+        y0 = y_b[~pos]
+        out[~pos] = Ts + 0.5 * (T0 - Ts) * (np.sign(2.0 * h - y0) + np.sign(y0))
+    return out if out.ndim else float(out)
 
 
 def layer_interface(t, h, T0, Ts, alpha):
     """Interface temperature of that layer pair: Ts + (T0 - Ts)/2 erf(h/sqrt(alpha t))."""
-    return Ts + 0.5 * (T0 - Ts) * _erf(h / np.sqrt(alpha * np.asarray(t, float)))
+    if h <= 0.0 or alpha <= 0.0:
+        raise ValueError("h and alpha must be positive")
+    t_arr = np.asarray(t, float)
+    if np.any(t_arr < 0.0):
+        raise ValueError("time t must be non-negative")
+    out = np.full(t_arr.shape, 0.5 * (T0 + Ts), dtype=float)
+    pos = t_arr > 0.0
+    if np.any(pos):
+        out[pos] = Ts + 0.5 * (T0 - Ts) * _erf(h / np.sqrt(alpha * t_arr[pos]))
+    return out if out.ndim else float(out)
 
 
 def lumped_cooling(t, T0, Ta, h_c, area, perimeter, rho, cp):

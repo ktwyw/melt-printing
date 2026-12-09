@@ -122,14 +122,20 @@ def _root_log(f, a, b, rtol, fa=None, fb=None):
     Stops when a step changes the estimate by less than rtol."""
     fa = f(a) if fa is None else fa
     fb = f(b) if fb is None else fb
+    if not (np.isfinite(fa) and np.isfinite(fb)):
+        raise ValueError("bracket endpoints must evaluate to finite values")
     if fa > 0:
         return 0.0
     if fb < 0:
         return np.inf
     side, c = 0, a
     for _ in range(100):
+        if fb == fa:
+            break
         c_old, c = c, (a * fb - b * fa) / (fb - fa)
         fc = f(c)
+        if not np.isfinite(fc):
+            raise ValueError("function returned a non-finite value during root finding")
         if fc > 0:
             b, fb = c, fc
             if side == -1:

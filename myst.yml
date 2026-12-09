@@ -6,6 +6,8 @@ project:
     - name: Yanwei Wang
       email: yanwei.wang@nu.edu.kz
       orcid: 0000-0002-8488-9833
+      affiliations:
+        - Nazarbayev University
   license:
     content: CC-BY-4.0
     code: MIT
@@ -15,6 +17,7 @@ project:
     - README.md
     - CHANGELOG.md
     - DATA_LICENSE.md
+    - _build/**
   toc:
     - file: docs/intro.md
     - title: "Part I — The hot end"

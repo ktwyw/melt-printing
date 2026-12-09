@@ -15,7 +15,7 @@ dependencies = ["numpy>=1.24"]
 
 [project.optional-dependencies]
 book = ["scipy>=1.10", "matplotlib>=3.7", "pandas>=1.5", "jupyter", "nbclient", "nbformat", "jupyter-book"]
-test = ["pytest>=7", "scipy>=1.10", "pyflakes"]
+test = ["pytest>=7", "scipy>=1.10", "pyflakes", "nbformat"]
 
 [tool.setuptools]
 packages = ["meltprint"]

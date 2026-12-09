@@ -20,12 +20,20 @@ T_G, C1, C2 = 60.0, 17.44, 51.6           # glass transition of PLA (assumed); "
 
 def wlf_log10(T, Tg=T_G, c1=C1, c2=C2):
     """log10 of the WLF shift factor referred to the glass transition: -c1 (T - Tg)/(c2 + T - Tg)."""
+    if c2 <= 0.0:
+        raise ValueError("WLF constant c2 must be positive")
     T = np.asarray(T, float)
+    if np.any(c2 + T - Tg <= 0.0):
+        raise ValueError("temperature must be above the Vogel temperature Tg - c2")
     return -c1 * (T - Tg) / (c2 + T - Tg)
 
 
 def wlf_shift(T, T_ref=210.0, Tg=T_G, c1=C1, c2=C2):
     """Shift factor a_T referred to T_ref; infinite at and below the glass transition."""
+    if c2 <= 0.0:
+        raise ValueError("WLF constant c2 must be positive")
+    if T_ref <= Tg:
+        raise ValueError("reference temperature T_ref must be above Tg")
     T = np.asarray(T, float)
     out = np.full(T.shape, np.inf)
     ok = T > Tg
@@ -41,7 +49,13 @@ def reptation_time(T, t_ref=0.03, T_ref=210.0, shift=None):
 
 def healing_isothermal(t, t_rep):
     """Degree of healing after a time t at constant temperature: min(1, (t/t_rep)^(1/4))."""
-    return np.minimum(1.0, (np.asarray(t, float) / t_rep) ** 0.25)
+    t_arr = np.asarray(t, float)
+    t_rep_arr = np.asarray(t_rep, float)
+    if np.any(t_arr < 0.0):
+        raise ValueError("time t must be non-negative")
+    if np.any(t_rep_arr <= 0.0):
+        raise ValueError("reptation time t_rep must be positive")
+    return np.minimum(1.0, (t_arr / t_rep_arr) ** 0.25)
 
 
 def healing_integral(t, T, t_ref=0.03, T_ref=210.0, shift=None):

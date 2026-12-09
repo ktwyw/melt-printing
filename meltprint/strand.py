@@ -29,6 +29,8 @@ def recoverable_shear(tau_w, eta0, lam):
 
 def swell_ratio(Q, R_e, melt, T=None):
     """Swell ratio of the strand leaving a tube of radius R_e at flow Q (Tanner, with S_R = tau_w/G)."""
+    if not (hasattr(melt, "eta0") and hasattr(melt, "lam")):
+        raise TypeError("swell_ratio requires a melt model with 'eta0' and 'lam' attributes")
     tau_w = wall_stress(Q, R_e, melt, T)
     return tanner_swell(recoverable_shear(tau_w, melt.eta0, melt.lam)), tau_w
 
@@ -79,6 +81,13 @@ def draw_strand(Q, u0, D, L, melt, T0, h_c=0.0, T_a=25.0, rho=1240.0, cp=1800.0,
     The final speed rises with the tension, so the tension is the single root of ln(u(L)/(D u0)) in
     ln F, found by bisection to bracket it and then the Illinois method.
     Returns F, z, u, T."""
+    if Q <= 0.0 or u0 <= 0.0 or L <= 0.0:
+        raise ValueError("Q, u0 and L must be positive")
+    if D < 1.0:
+        raise ValueError("draw ratio D must be at least 1")
+    if D == 1.0:
+        z, u, T = integrate_strand(0.0, Q, u0, T0, L, melt, h_c, T_a, rho, cp, n_steps)
+        return 0.0, z, u, T
     target = np.log(D)
 
     def g(lnF):
@@ -86,9 +95,25 @@ def draw_strand(Q, u0, D, L, melt, T0, h_c=0.0, T_a=25.0, rho=1240.0, cp=1800.0,
         return np.log(u / u0) - target if np.isfinite(u) else 50.0
 
     eta = float(melt.viscosity(1e-6, T0))
-    a = np.log(3 * eta * Q * np.log(D) / L) - 20.0
+    if not (np.isfinite(eta) and eta > 0.0):
+        raise ValueError("melt viscosity at T0 must be finite and positive")
+    a = np.log(3 * eta * Q * target / L) - 20.0
     b = a + 40.0
     ga, gb = g(a), g(b)
+    for _ in range(10):
+        if ga <= 0.0:
+            break
+        b, gb = a, ga
+        a -= 20.0
+        ga = g(a)
+    for _ in range(10):
+        if gb >= 0.0:
+            break
+        a, ga = b, gb
+        b += 20.0
+        gb = g(b)
+    if ga > 0.0 or gb < 0.0:
+        raise RuntimeError("could not bracket a finite drawing tension for the requested draw ratio D")
     for _ in range(40):                                # bisection until the bracket is modest
         if b - a < 1.0:
             break
@@ -97,8 +122,10 @@ def draw_strand(Q, u0, D, L, melt, T0, h_c=0.0, T_a=25.0, rho=1240.0, cp=1800.0,
             b, gb = m, gm
         else:
             a, ga = m, gm
-    side = 0
+    side, c = 0, 0.5 * (a + b)
     for _ in range(100):                               # Illinois
+        if gb == ga:
+            break
         c = (a * gb - b * ga) / (gb - ga)
         gc = g(c)
         if gc > 0:
@@ -121,6 +148,10 @@ def draw_strand(Q, u0, D, L, melt, T0, h_c=0.0, T_a=25.0, rho=1240.0, cp=1800.0,
 def draw_newtonian(Q, u0, D, L, mu, z=None):
     """Isothermal Newtonian strand (Matovich and Pearson 1969): F = 3 mu Q ln D / L and
     u = u0 D^(z/L)."""
+    if Q <= 0.0 or u0 <= 0.0 or L <= 0.0 or mu <= 0.0:
+        raise ValueError("Q, u0, L and mu must be positive")
+    if D < 1.0:
+        raise ValueError("draw ratio D must be at least 1")
     F = 3.0 * mu * Q * np.log(D) / L
     return (F, None) if z is None else (F, u0 * D ** (np.asarray(z) / L))
 
@@ -128,7 +159,21 @@ def draw_newtonian(Q, u0, D, L, mu, z=None):
 def draw_power_law(Q, u0, D, L, m, n, z=None):
     """Isothermal power-law strand: sigma = 3^((n+1)/2) m e^n gives u^s = u0^s + s K z with
     s = 1 - 1/n and K = (F/(3^((n+1)/2) m Q))^(1/n)."""
+    if Q <= 0.0 or u0 <= 0.0 or L <= 0.0 or m <= 0.0:
+        raise ValueError("Q, u0, L and m must be positive")
+    if D < 1.0:
+        raise ValueError("draw ratio D must be at least 1")
+    if not 0.0 < n <= 1.0:
+        raise ValueError("the power-law index must lie in (0, 1]")
+    if abs(1.0 - n) < 1e-12:
+        return draw_newtonian(Q, u0, D, L, m, z=z)
+    if D == 1.0:
+        return (0.0, None) if z is None else (0.0, np.full_like(np.asarray(z, dtype=float), u0, dtype=float))
     s = 1.0 - 1.0 / n
-    K = ((D * u0) ** s - u0 ** s) / (s * L)
+    ex = np.expm1(s * np.log(D))
+    K = u0 ** s * ex / (s * L)
     F = 3.0 ** ((n + 1) / 2) * m * Q * K ** n
-    return (F, None) if z is None else (F, (u0 ** s + s * K * np.asarray(z)) ** (1.0 / s))
+    if z is None:
+        return F, None
+    u = u0 * np.exp(np.log1p((np.asarray(z, dtype=float) / L) * ex) / s)
+    return F, u

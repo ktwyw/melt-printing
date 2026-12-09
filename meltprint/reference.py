@@ -18,6 +18,19 @@ import numpy as np
 from scipy.integrate import quad
 from scipy.linalg import solve_banded
 
+__all__ = [
+    "rate_function_adaptive",
+    "tube_fv",
+    "conical_sink_flow",
+    "cone_lubrication_ratio",
+    "rod_fv",
+    "buckling_load_fd",
+    "hele_shaw_nozzle",
+    "road_conduction_fv",
+    "minor_chain_healing",
+    "strip_fe",
+]
+
 
 def rate_function_adaptive(tau_w, fluid, T=None, rtol=1e-12):
     """Phi(tau_w) = int_0^1 xi^2 gd(tau_w xi) dxi by adaptive Gauss-Kronrod quadrature."""
@@ -141,10 +154,15 @@ def buckling_load_fd(E, d, L_free, ends="clamped-clamped", N=100):
     w' = 0 (clamped) or w'' = 0 (pinned) through ghost points, as the generalized eigenvalue problem
     A w = P B w with A = E I D4 and B = -D2. Second order in the grid spacing.
     ends: "clamped-clamped", "clamped-pinned" (clamped at x = 0) or "pinned-pinned"."""
+    if N < 3:
+        raise ValueError("N must be at least 3")
+    parts = ends.split("-")
+    if len(parts) != 2 or any(p not in ("clamped", "pinned") for p in parts):
+        raise ValueError(f"unknown end condition {ends!r}; expected combinations of 'clamped' and 'pinned'")
+    left, right = parts
     I = np.pi * d ** 4 / 64.0
     h = L_free / N
     n = N - 1
-    left, right = ends.split("-")
     D2 = (np.diag(-2.0 * np.ones(n)) + np.diag(np.ones(n - 1), 1) + np.diag(np.ones(n - 1), -1)) / h ** 2
     D4 = (np.diag(6.0 * np.ones(n)) + np.diag(-4.0 * np.ones(n - 1), 1) + np.diag(-4.0 * np.ones(n - 1), -1)
           + np.diag(np.ones(n - 2), 2) + np.diag(np.ones(n - 2), -2))
@@ -184,6 +202,8 @@ def hele_shaw_nozzle(Q, h, v, mu, R_e=0.2e-3, R_t=0.5e-3, N=100, orifice_factor=
     R = np.hypot(X, Y)
     inside = R < R_t
     orif = R < R_e
+    if not np.any(orif):
+        raise ValueError("grid N is too coarse to resolve the orifice of radius R_e")
     hp = np.where(orif, orifice_factor * h, h)
     k = hp ** 3 / (12 * mu)                          # pressure conductance of a cell
     idx = -np.ones((N, N), int)
@@ -345,7 +365,12 @@ def minor_chain_healing(tau_out, rate=None, t=None, n_chains=20000, n_steps=4000
     Dc = 1.0 / np.pi ** 2
     if t is None:
         tau_out = np.asarray(tau_out, float)
-        grid = np.unique(np.concatenate([[0.0], np.geomspace(tau_out.min() / 100, tau_out.max(), n_steps), tau_out]))
+        if np.any(tau_out < 0.0):
+            raise ValueError("tau_out must be non-negative")
+        pos_tau = tau_out[tau_out > 0.0]
+        if pos_tau.size == 0:
+            return np.zeros_like(tau_out), np.zeros_like(tau_out)
+        grid = np.unique(np.concatenate([[0.0], np.geomspace(pos_tau.min() / 100, pos_tau.max(), n_steps), tau_out]))
         dvar = 2 * Dc * np.diff(grid)
         out_idx = np.searchsorted(grid, tau_out)
     else:
@@ -382,6 +407,8 @@ def strip_fe(layers, L, eps, E=1.0, nu=0.36, ne_x=200, ne_per_layer=4, sequentia
     from scipy.sparse import coo_matrix
     from scipy.sparse.linalg import spsolve
 
+    if len(eps) != len(layers):
+        raise ValueError("eps must have one entry per layer")
     hs = np.array([lay[0] for lay in layers]); Es = np.array([lay[1] for lay in layers]) * E
     nl = len(layers)
     ny = nl * ne_per_layer

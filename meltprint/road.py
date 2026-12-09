@@ -26,6 +26,8 @@ def road_area(Q, v):
 
 def road_width(A, h):
     """Width [m] of an obround road of area A and height h: A/h + h(1 - pi/4)."""
+    if np.any(np.asarray(A) < 0.0) or np.any(np.asarray(h) <= 0.0):
+        raise ValueError("road area A must be non-negative and height h must be positive")
     return A / h + h * (1.0 - np.pi / 4.0)
 
 
@@ -65,6 +67,8 @@ def squeeze_pressure(Q, h, R_e, R_t, fluid, T=None, n_r=401):
 
 def back_pressure(Q, h, R_e=0.2e-3, R_t=0.5e-3, fluid=None, T=None, n_r=401):
     """Pressure [Pa] at the edge of the orifice needed to spread the melt under the face."""
+    if fluid is None:
+        raise ValueError("fluid must be provided")
     return float(squeeze_pressure(Q, h, R_e, R_t, fluid, T, n_r)[1][0])
 
 

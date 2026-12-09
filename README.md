@@ -207,12 +207,24 @@ Other *Learning by Computing* books by the same author are on [github.com/ktwyw]
 
 ## Author
 
-Yanwei Wang · yanwei.wang@nu.edu.kz · ORCID [0000-0002-8488-9833](https://orcid.org/0000-0002-8488-9833)
+**Yanwei Wang** · Department of Chemical & Materials Engineering, Nazarbayev University
+[yanwei.wang@nu.edu.kz](mailto:yanwei.wang@nu.edu.kz) · ORCID [0000-0002-8488-9833](https://orcid.org/0000-0002-8488-9833) · [GitHub @ktwyw](https://github.com/ktwyw)
 
 ## Citing
 
-If you use this book or its code, please cite it as described in [CITATION.cff](CITATION.cff).
+If you use this book or its code, please cite it via [CITATION.cff](CITATION.cff) or:
+
+```bibtex
+@software{Wang2026meltprinting,
+  author  = {Wang, Yanwei},
+  title   = {Printing Molten Plastic --- Learning by Computing},
+  year    = {2026},
+  version = {1.0.0},
+  url     = {https://github.com/ktwyw/melt-printing}
+}
+```
 
 ## License
 
-Code: MIT ([LICENSE](LICENSE)). Text, figures and notebook outputs: CC BY 4.0 ([DATA_LICENSE.md](DATA_LICENSE.md)).
+- **Code** (`meltprint/`, `tests/`, `scripts/`): MIT ([LICENSE](LICENSE))
+- **Text, figures, and notebook outputs**: CC BY 4.0 ([DATA_LICENSE.md](DATA_LICENSE.md)); third-party measurements in `data/` remain under the conditions of their original sources (see [DATA_LICENSE.md](DATA_LICENSE.md))

@@ -32,7 +32,11 @@ def _check_positive(name, value):
 
 def arrhenius_shift(T, T_ref, E_R):
     """Shift factor a_T = exp[E_R (1/T_K - 1/T_ref,K)] for temperatures in degrees Celsius."""
-    return np.exp(E_R * (1.0 / (np.asarray(T, dtype=float) + KELVIN) - 1.0 / (T_ref + KELVIN)))
+    T_K = np.asarray(T, dtype=float) + KELVIN
+    T_ref_K = float(T_ref) + KELVIN
+    if np.any(T_K <= 0.0) or T_ref_K <= 0.0:
+        raise ValueError("temperatures must be above absolute zero (-273.15 C)")
+    return np.exp(E_R * (1.0 / T_K - 1.0 / T_ref_K))
 
 
 @dataclass(frozen=True)
@@ -98,6 +102,7 @@ class CarreauYasuda:
         """Local power-law approximation (the tangent in log-log) at shear rate gd and temperature T."""
         T = self.T_ref if T is None else float(T)
         gd = float(gd)
+        _check_positive("shear rate", gd)
         h = 1e-4
         e1 = float(self.viscosity(gd * np.exp(-h), T))
         e2 = float(self.viscosity(gd * np.exp(h), T))
@@ -156,15 +161,33 @@ class CrossWLF:
             raise ValueError("the power-law index must lie in (0, 1]")
 
     def eta0(self, T):
-        """Zero-shear viscosity [Pa s] at temperature T [C]."""
-        dT = np.asarray(T, dtype=float) - self.T_star
-        return self.D1 * np.exp(-self.A1 * dT / (self.A2 + dT))
+        """Zero-shear viscosity [Pa s] at temperature T [C]; infinite at or below T_star - A2."""
+        T_arr = np.asarray(T, dtype=float)
+        dT = T_arr - self.T_star
+        denom = self.A2 + dT
+        out = np.full(T_arr.shape, np.inf, dtype=float)
+        ok = denom > 0.0
+        if np.any(ok):
+            log_e0 = np.log(self.D1) - self.A1 * dT[ok] / denom[ok]
+            out[ok] = np.where(log_e0 > 709.0, np.inf, np.exp(np.minimum(log_e0, 709.0)))
+        return out if out.ndim else float(out)
 
     def viscosity(self, gd, T=None):
         """Shear viscosity [Pa s] at shear rate gd [1/s] and temperature T [C] (T_star if not given)."""
         T = self.T_star if T is None else T
-        e0 = self.eta0(T)
-        return e0 / (1.0 + (e0 * np.maximum(np.asarray(gd, dtype=float), 0.0) / self.tau_star) ** (1.0 - self.n))
+        e0 = np.asarray(self.eta0(T), dtype=float)
+        g = np.maximum(np.asarray(gd, dtype=float), 0.0)
+        e0_b, g_b = np.broadcast_arrays(e0, g)
+        out = np.full(e0_b.shape, np.inf, dtype=float)
+        fin = np.isfinite(e0_b)
+        zero = fin & (g_b == 0.0)
+        out[zero] = e0_b[zero]
+        pos = fin & (g_b > 0.0)
+        if np.any(pos):
+            log_e0 = np.log(e0_b[pos])
+            log_y = (1.0 - self.n) * (log_e0 + np.log(g_b[pos]) - np.log(self.tau_star))
+            out[pos] = np.exp(log_e0 - np.logaddexp(0.0, log_y))
+        return out if out.ndim else float(out)
 
     def shear_rate(self, tau, T=None, tol: float = 1e-11, max_iter: int = 60):
         """Inverse flow curve by Newton's method on x = ln gd.
@@ -175,18 +198,28 @@ class CrossWLF:
         tau = np.maximum(np.asarray(tau, dtype=float), 0.0)
         T = np.broadcast_to(np.asarray(T, dtype=float), tau.shape)
         out = np.zeros_like(tau)
-        pos = tau > 0
+        e0_all = np.asarray(self.eta0(T), dtype=float)
+        pos = (tau > 0.0) & np.isfinite(e0_all)
         if not np.any(pos):
             return out
-        t, e0 = tau[pos], self.eta0(T[pos])
-        # start from the smaller of the Newtonian and power-law estimates
-        g_pl = (t / (e0 * (e0 / self.tau_star) ** (self.n - 1.0))) ** (1.0 / self.n)
-        x = np.log(np.minimum(t / e0, g_pl))
+        log_t = np.log(tau[pos])
+        log_e0 = np.log(e0_all[pos])
+        log_ts = np.log(self.tau_star)
+        # start from the smaller of the Newtonian and power-law estimates (in log-space to avoid overflow)
+        x_newt = log_t - log_e0
+        x_pl = (log_t - self.n * log_e0 - (1.0 - self.n) * log_ts) / self.n
+        x = np.minimum(x_newt, x_pl)
         for _ in range(max_iter):
-            y = (e0 * np.exp(x) / self.tau_star) ** (1.0 - self.n)
-            step = (np.log(e0) + x - np.log1p(y) - np.log(t)) / (1.0 - (1.0 - self.n) * y / (1.0 + y))
+            log_y = (1.0 - self.n) * (log_e0 + x - log_ts)
+            log_1py = np.logaddexp(0.0, log_y)
+            pos_y = log_y >= 0.0
+            sig = np.empty_like(log_y)
+            sig[pos_y] = 1.0 / (1.0 + np.exp(-np.minimum(log_y[pos_y], 700.0)))
+            ey = np.exp(np.maximum(log_y[~pos_y], -700.0))
+            sig[~pos_y] = ey / (1.0 + ey)
+            step = (log_e0 + x - log_1py - log_t) / (1.0 - (1.0 - self.n) * sig)
             x = x - step
             if np.max(np.abs(step)) < tol:
                 break
-        out[pos] = np.exp(x)
+        out[pos] = np.exp(np.maximum(x, -745.0))
         return out

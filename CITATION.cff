@@ -5,11 +5,14 @@ type: software
 authors:
   - family-names: Wang
     given-names: Yanwei
+    affiliation: "Nazarbayev University"
     email: yanwei.wang@nu.edu.kz
     orcid: "https://orcid.org/0000-0002-8488-9833"
 repository-code: "https://github.com/ktwyw/melt-printing"
 url: "https://ktwyw.github.io/melt-printing"
-license: MIT
+license:
+  - MIT
+  - CC-BY-4.0
 version: 1.0.0
 date-released: 2026-12-09
 keywords:

@@ -24,6 +24,10 @@ def bilayer_curvature(eps, h1, h2, E1=1.0, E2=1.0):
     """Timoshenko (1925): curvature of a bonded bilayer whose layer 1 (thickness h1, modulus E1)
     has the misfit strain eps relative to layer 2 (h2, E2); positive when layer 1 is on the
     concave side, as when it shrinks."""
+    if np.any(np.asarray(h1) <= 0.0) or np.any(np.asarray(h2) <= 0.0):
+        raise ValueError("layer thicknesses h1 and h2 must be positive")
+    if np.any(np.asarray(E1) <= 0.0) or np.any(np.asarray(E2) <= 0.0):
+        raise ValueError("moduli E1 and E2 must be positive")
     m, n = h1 / h2, E1 / E2
     H = h1 + h2
     return 6 * eps * (1 + m) ** 2 / (H * (3 * (1 + m) ** 2 + (1 + m * n) * (m ** 2 + 1 / (m * n))))
@@ -33,7 +37,11 @@ def layered_curvature(eps, h, N):
     """Curvature of a free strip of N equal layers, each frozen with the misfit eps onto the layers
     below: the sum of the curvatures of bilayers of one layer on k - 1 layers,
     (6 eps/h) sum_{k=2}^{N} (k - 1)/k^3, valid by superposition in linear elasticity."""
-    k = np.arange(2, int(N) + 1)
+    if np.any(np.asarray(h) <= 0.0):
+        raise ValueError("layer thickness h must be positive")
+    if int(N) < 1:
+        raise ValueError("number of layers N must be at least 1")
+    k = np.arange(2, int(N) + 1, dtype=float)
     return 6 * eps / h * np.sum((k - 1) / k ** 3)
 
 

@@ -31,6 +31,6 @@ def test_monte_carlo_along_a_history_uses_the_equivalent_time():
     t = np.linspace(0.0, 1.0, 801)
     rate = 0.01 * np.exp(-3 * t)                     # 1/t_rep falling along the history
     D, _ = minor_chain_healing(None, rate=rate, t=t, n_chains=20000)
-    I = np.trapezoid(rate, t)
+    I = np.sum(0.5 * (rate[1:] + rate[:-1]) * np.diff(t))
     Dref, _ = minor_chain_healing(np.array([I]), n_chains=20000, n_steps=800, seed=2)
     assert D[-1] == pytest.approx(Dref[0], abs=0.004)

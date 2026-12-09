@@ -62,6 +62,10 @@ def rod_eigenvalues(Bi=np.inf, k: int = 100):
     """First k roots of lam J1(lam) = Bi J0(lam); the zeros of J0 when Bi is infinite.
 
     The k-th root lies between the (k-1)-th zero of J1 (0 for k = 1) and the k-th zero of J0."""
+    if not (Bi > 0.0):
+        raise ValueError("Biot number Bi must be positive")
+    if k < 1:
+        raise ValueError("k must be at least 1")
     j0 = bessel_zeros(0, k)
     if not np.isfinite(Bi):
         return j0
