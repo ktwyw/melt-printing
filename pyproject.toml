@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meltprint"
+version = "1.0.0"
+description = "Fluid mechanics and heat transfer of 3D printing with molten plastic, learned by computing"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "DATA_LICENSE.md"]
+authors = [{name = "Yanwei Wang", email = "yanwei.wang@nu.edu.kz"}]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+book = ["scipy>=1.10", "matplotlib>=3.7", "pandas>=1.5", "jupyter", "nbclient", "nbformat", "jupyter-book"]
+test = ["pytest>=7", "scipy>=1.10", "pyflakes"]
+
+[tool.setuptools]
+packages = ["meltprint"]

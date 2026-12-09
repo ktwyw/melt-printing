@@ -1,0 +1,31 @@
+# Equivalent isothermal weld time at 230 C (Fig. 5) and mode III tear energy (Fig. 8) of ABS welds, for each
+# extrusion temperature and print speed, digitized by the author of this book from Seppala et al.,
+# Soft Matter 13, 6761-6769 (2017), doi:10.1039/C7SM00950J. Reading uncertainty about +-5 % in weld time and
+# +-0.3 kN/m in tear energy. Tear energies at 270 C exist only for 10 and 30 mm/s (the paper finds the others
+# unreliable); the point at 250 C and 3 mm/s is the outlier that the paper attributes to a printer that did not
+# reach the set temperature. Tear energy of the pressed bulk sheet: 36 kN/m (Fig. 9).
+T_ext_C,v_mm_s,t_w_s,E_kN_m
+270,3,0.0118,
+270,5,0.0094,
+270,10,0.0105,26.9
+270,30,0.0062,25.6
+270,50,0.0062,
+270,100,0.0062,
+250,3,0.00086,17.4
+250,5,0.004,25.3
+250,10,0.0033,22.0
+250,30,0.00241,24.4
+250,50,0.00282,22.3
+250,100,0.00312,22.8
+230,3,0.000437,19.0
+230,5,0.000483,14.5
+230,10,0.00043,18.7
+230,30,0.000389,19.0
+230,50,0.000477,18.8
+230,100,0.000483,17.8
+210,3,0.000179,7.4
+210,5,0.000169,8.3
+210,10,0.000131,7.5
+210,30,8.4e-05,8.6
+210,50,9.3e-05,9.9
+210,100,0.000108,13.6

@@ -1,0 +1,53 @@
+version: 1
+project:
+  title: Printing Molten Plastic — Learning by Computing
+  description: Fluid mechanics and heat transfer of 3D printing with molten plastic, learned by computing in executed Jupyter notebooks.
+  authors:
+    - name: Yanwei Wang
+      email: yanwei.wang@nu.edu.kz
+      orcid: 0000-0002-8488-9833
+  license:
+    content: CC-BY-4.0
+    code: MIT
+  github: https://github.com/ktwyw/melt-printing
+  keywords: [3D printing, material extrusion, fused filament fabrication, polymer melt, non-Newtonian fluid mechanics]
+  exclude:
+    - README.md
+    - CHANGELOG.md
+    - DATA_LICENSE.md
+  toc:
+    - file: docs/intro.md
+    - title: "Part I — The hot end"
+      children:
+        - file: notebooks/part1_hotend/01_force.ipynb
+        - file: notebooks/part1_hotend/02_melting.ipynb
+        - file: notebooks/part1_hotend/03_contact.ipynb
+        - file: notebooks/part1_hotend/04_speed.ipynb
+    - title: "Part II — The road"
+      children:
+        - file: notebooks/part2_road/05_road.ipynb
+        - file: notebooks/part2_road/06_strand.ipynb
+        - file: notebooks/part2_road/07_cooling.ipynb
+    - title: "Part III — The printed part"
+      children:
+        - file: notebooks/part3_part/08_welding.ipynb
+        - file: notebooks/part3_part/09_warping.ipynb
+        - file: notebooks/part3_part/10_project.ipynb
+    - title: Solutions
+      children:
+        - file: solutions/part1_hotend/01_solutions.ipynb
+        - file: solutions/part1_hotend/02_solutions.ipynb
+        - file: solutions/part1_hotend/03_solutions.ipynb
+        - file: solutions/part1_hotend/04_solutions.ipynb
+        - file: solutions/part2_road/05_solutions.ipynb
+        - file: solutions/part2_road/06_solutions.ipynb
+        - file: solutions/part2_road/07_solutions.ipynb
+        - file: solutions/part3_part/08_solutions.ipynb
+        - file: solutions/part3_part/09_solutions.ipynb
+        - file: solutions/part3_part/10_solutions.ipynb
+    - file: docs/notation.md
+    - file: docs/references.md
+site:
+  template: book-theme
+  options:
+    logo_text: Printing molten plastic
